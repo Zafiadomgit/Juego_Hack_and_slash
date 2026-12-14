@@ -50,8 +50,8 @@ Daily Rift
     <button id="dlyClose" class="rp-opt" type="button"><i>✕</i><span><b>Not now</b></span></button>
   </div>
 </div>
-@@1hvsh92
-${B.name} · Rift ${T.node.n} · today, ${T.key.split('-').reverse().join('/')}
+@@1n8ukve
+${B.name} · Rift ${T.node.n} · today, ${T.key.split('-').reverse().join('/')} · the same for everyone
 @@1b901cl
 <span style="color:#7cff8a">✔ claimed</span>
 @@1qb2yl

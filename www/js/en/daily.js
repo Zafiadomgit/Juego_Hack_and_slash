@@ -1,5 +1,7 @@
 /* Fendaria — Grieta del Día.
- * Cada día (semilla = fecha) se elige la Grieta de tu frontera y dos reglas raras. Se puede repetir
+ * Cada día (semilla = fecha UTC) se elige la MISMA Grieta para todos (mundo, número, mapa y dos reglas raras),
+ * siempre en los dos mundos gratis. Los monstruos nunca pasan de tu avance: si vas por detrás de esa Grieta,
+ * se ajustan a la Grieta más avanzada que tienes abierta. Se puede repetir
  * cuantas veces quieras: cuenta la mejor puntuación del día y el récord personal; el premio
  * (Sellos de Gesta y un objeto legendario) se cobra una vez al día, al vencer al Guardián.
  */
@@ -17,7 +19,8 @@ const DAILY_MODS = {
   blessed: { name: "Blessed", icon: '☀', d: "You start with three random blessings" },
   dark: { name: "Eternal night", icon: '☾', d: "Permanent darkness: you only see close around you" },
 };
-const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+// el día va en hora UTC para que todo el mundo juegue y compita en el mismo día (antes era la hora local)
+const dayKey = () => new Date().toISOString().slice(0, 10);
 function dayRng(seed) {
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -29,11 +32,14 @@ function frontierNode() {
   for (let b = 0; b < BIOMES.length; b++) for (let n = 1; n <= LEVELS_PER_BIOME; n++) if (nodeUnlocked(b, n)) best = { b, n };
   return best;
 }
+const DAILY_WORLDS = 2; // los mundos gratis: la Grieta del Día la puede jugar cualquiera
 function todayDaily() {
   const key = dayKey(), r = dayRng('fendaria' + key), ks = Object.keys(DAILY_MODS);
   const a = ks[Math.floor(r() * ks.length)];
   let b = a; while (b === a) b = ks[Math.floor(r() * ks.length)];
-  return { key, mods: [a, b], node: frontierNode() };
+  const node = { b: Math.floor(r() * DAILY_WORLDS), n: 1 + Math.floor(r() * LEVELS_PER_BIOME) };
+  const fr = frontierNode();
+  return { key, mods: [a, b], node, refLvl: Math.min(globalLevel(node.b, node.n), globalLevel(fr.b, fr.n)) };
 }
 const dailySave = () => {
   const t = dayKey();
@@ -78,7 +84,7 @@ document.body.insertAdjacentHTML('beforeend', `<div id="dailyPick" class="run-pi
 function openDaily() {
   if (state !== 'hub') return;
   const T = todayDaily(), sv = dailySave(), B = BIOMES[T.node.b];
-  $('dlyInfo').textContent = `${B.name} · Rift ${T.node.n} · today, ${T.key.split('-').reverse().join('/')}`;
+  $('dlyInfo').textContent = `${B.name} · Rift ${T.node.n} · today, ${T.key.split('-').reverse().join('/')} · the same for everyone`;
   $('dlyMods').innerHTML = T.mods.map((k) => `<div class="dly-mod"><i>${DAILY_MODS[k].icon}</i><span><b>${DAILY_MODS[k].name}</b><small>${DAILY_MODS[k].d}</small></span></div>`).join('');
   $('dlyStats').innerHTML = `<span>Your best today</span><b>${fmtNum(sv.best)} pts</b><span>Personal record</span><b>${fmtNum(S.dailyRecord || 0)} pts</b>
     <span>Daily prize</span><b>${sv.claimed ? "<span style=\"color:#7cff8a\">✔ claimed</span>" : "10 Seals + a legendary in your bag (defeat the Guardian)"}</b>`;
@@ -113,17 +119,21 @@ buildHub = function () {
 const _startNodeD = startNode;
 startNode = function (b, n, d) {
   const T = window._dailyStart; window._dailyStart = null;
-  _startNodeD(b, n, d);
-  if (!T) return;
-  rift.daily = { mods: T.mods, key: T.key, kills: 0, elites: 0 };
+  if (!T) return _startNodeD(b, n, d);
+  // el mapa sale igual para todos: la Grieta se genera con la semilla del día
+  const rnd = Math.random;
+  Math.random = dayRng('fendaria-mapa' + T.key);
+  try { _startNodeD(b, n, d); } finally { Math.random = rnd; }
+  rift.daily = { mods: T.mods, key: T.key, kills: 0, elites: 0, refLvl: T.refLvl };
   later(0.5, () => {
     showBanner("Daily Rift", '#ffd54f', T.mods.map((k) => DAILY_MODS[k].icon + ' ' + DAILY_MODS[k].name).join('  ·  '));
     if (dmod('blessed') && rift.bn) {
       const pool = Object.keys(BOONS).filter((id) => BOONS[id].slot !== 'duo' && !BOONS[id].req);
+      const rb = dayRng('fendaria-bendiciones' + T.key); // las mismas tres bendiciones para todos
       for (let i = 0; i < 3; i++) {
         const free = pool.filter((id) => !rift.bn.owned[id] && (BOONS[id].slot === 'pas' || !rift.bn.slots[BOONS[id].slot]));
         if (!free.length) break;
-        const id = pick(free);
+        const id = free[Math.floor(rb() * free.length)];
         rift.bn.owned[id] = { r: 1, lvl: 1 };
         if (BOONS[id].slot !== 'pas') rift.bn.slots[BOONS[id].slot] = id;
       }
@@ -131,6 +141,13 @@ startNode = function (b, n, d) {
     }
     recalc();
   });
+};
+
+// los monstruos se calculan para un héroe de tu avance si vas por detrás de la Grieta del Día
+const _refPlayerD = refPlayer;
+refPlayer = function (cls, L, d) {
+  if (rift && rift.daily && rift.daily.refLvl && L > rift.daily.refLvl) L = rift.daily.refLvl;
+  return _refPlayerD(cls, L, d);
 };
 
 // ---------- reglas ----------
