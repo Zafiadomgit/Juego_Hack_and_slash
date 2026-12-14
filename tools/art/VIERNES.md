@@ -183,6 +183,7 @@ así que refinar, subir talentos o Trascendencia casi no se notaba (los monstruo
 - [x] **Fallo en la Grieta 1 con la Flecha Atronadora (pantalla café)**: no se reproduce en el PC. El juego ya no se congela si un fotograma falla:
       se recupera (también si fallaba dibujando el mundo HD-2D, que dejaba la pantalla quieta), guarda el error y lo enseña abajo a la izquierda
 - [ ] Si vuelve a pasar: foto del aviso rojo de abajo a la izquierda (dice qué falló) para arreglar la causa
+- [x] (14-dic, v1.4.6) Flecha Atronadora reforzada: el rayo ya no se dibuja con coordenadas no válidas y se apaga por tiempo real (antes por fotogramas, distinto a 60/90/120 Hz). La causa exacta sigue sin confirmar: falta el «Último error» del móvil
 - [x] (3-nov) Ajustes muestra el «Último error» guardado para poder fotografiarlo. El fallo de la Flecha Atronadora no se reproduce en Chrome (probadas las 5 habilidades y 2 definitivas de Teo, Grimorio, 100 enemigos con mutaciones y Guardián)
 **Revisar en el APK**
 - [ ] El combate va igual o más fluido con muchos monstruos (y sin atravesar árboles ni rocas)

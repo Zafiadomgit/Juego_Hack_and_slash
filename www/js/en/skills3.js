@@ -88,7 +88,8 @@ const S3FX = {
     SFX.play('swing');
   },
   cra() {
-    const a = aimAt(520);
+    let a = aimAt(520);
+    if (!Number.isFinite(a)) a = Number.isFinite(P.dir) ? P.dir : 0;
     P.dir = a; P.aimHold = 0.4; P.shotT = 0.15;
     const L = 560, x1 = P.x + Math.cos(a) * L, y1 = P.y + Math.sin(a) * L;
     const hit = [];
@@ -101,7 +102,8 @@ const S3FX = {
     for (const e of hit) damageEnemy(e, skillDmg(3.2), { kb: 140, fx: P.x, fy: P.y, heavy: true });
     // salta a los cercanos
     for (const e of hit.slice(0, 4)) {
-      const n = enemies.find((q) => !q.dead && !hit.includes(q) && dist(q.x, q.y, e.x, e.y) < 150);
+      if (!Number.isFinite(e.x) || !Number.isFinite(e.y)) continue;
+      const n = enemies.find((q) => !q.dead && !hit.includes(q) && Number.isFinite(q.x) && Number.isFinite(q.y) && dist(q.x, q.y, e.x, e.y) < 150);
       if (n) { bolt(e.x, e.y - 14, n.x, n.y - 14, '170,210,255', 0.3, 3); damageEnemy(n, skillDmg(1.6), { kb: 60 }); hit.push(n); }
     }
     hitFlash(P.x + Math.cos(a) * 30, P.y - 14 + Math.sin(a) * 30, 30, '200,235,255');
@@ -197,8 +199,16 @@ function titanLand() {
 }
 // rayo quebrado entre dos puntos (dura unas décimas)
 let s3Bolts = [];
+// los rayos se apagan por tiempo real y no por fotogramas (a 90/120 Hz duraban la mitad y a 30 Hz el doble)
+let s3BoltPrev = 0;
+function s3BoltDt() {
+  const t = performance.now(), d = s3BoltPrev ? Math.min(0.05, (t - s3BoltPrev) / 1000) : 1 / 60;
+  s3BoltPrev = t; return d;
+}
 function bolt(x0, y0, x1, y1, rgb, life, w) {
-  const pts = [], n = Math.max(4, Math.round(dist(x0, y0, x1, y1) / 30));
+  // un rayo con coordenadas no finitas (NaN) rompía el dibujado de cada fotograma mientras duraba
+  if (![x0, y0, x1, y1].every(Number.isFinite)) return;
+  const pts = [], n = Math.min(60, Math.max(4, Math.round(dist(x0, y0, x1, y1) / 30)));
   for (let i = 0; i <= n; i++) { const k = i / n, j = i && i < n ? rand(-14, 14) : 0; pts.push([lerp(x0, x1, k) + j * 0.5, lerp(y0, y1, k) + j]); }
   s3Bolts.push({ pts, rgb, life, max: life, w });
 }
@@ -225,9 +235,10 @@ drawPlayer = function () {
     ctx.translate(z.x, z.y); ctx.scale(1, 0.55); circle(0, 0, z.R, 'rgba(70,50,100,0.9)'); ctx.restore();
   }
   _drawPlayerS3();
+  const bdt = s3BoltDt();
   for (let i = s3Bolts.length - 1; i >= 0; i--) {
     const b = s3Bolts[i];
-    b.life -= 1 / 60;
+    b.life -= bdt;
     if (b.life <= 0) { s3Bolts.splice(i, 1); continue; }
     const a = b.life / b.max;
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round';
